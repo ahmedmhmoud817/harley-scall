@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'story_viewer_screen.dart';
+import 'chat_detail_screen.dart';
 
 void main() {
   runApp(const HarleyCallApp());
@@ -25,6 +27,14 @@ class HarleyCallApp extends StatelessWidget {
   }
 }
 
+class ChatThread {
+  final String name;
+  final String phone;
+  List<ChatMessage> messages;
+
+  ChatThread({required this.name, required this.phone, required this.messages});
+}
+
 class HarleyHomeScreen extends StatefulWidget {
   const HarleyHomeScreen({super.key});
 
@@ -40,6 +50,7 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
   final Color neonCyan = const Color(0xFF00F3FF);
   final Color darkBg = const Color(0xFF07080B);
 
+  // الاستوري
   final List<HarleyStoryItem> _stories = [
     HarleyStoryItem(
       id: "1",
@@ -58,21 +69,73 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
       timeAgo: "1h ago",
       likes: 7,
     ),
-    HarleyStoryItem(
-      id: "3",
-      username: "HARLEY_03",
-      imageUrl: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=900",
-      caption: "Neon grid",
-      timeAgo: "3h ago",
-      likes: 19,
+  ];
+
+  // محادثات الشات
+  final List<ChatThread> _chats = [
+    ChatThread(
+      name: "HARLEY_NODE_1",
+      phone: "01000000001",
+      messages: [
+        ChatMessage(text: "أهلاً بيك في HARLEY CALL", isMe: false, time: "02:10"),
+      ],
+    ),
+    ChatThread(
+      name: "HARLEY_NODE_2",
+      phone: "01000000002",
+      messages: [
+        ChatMessage(text: "الشبكة شغالة تمام", isMe: false, time: "02:25"),
+      ],
     ),
   ];
 
+  // جهات الاتصال
+  List<Contact> _contacts = [];
+  List<Contact> _filteredContacts = [];
+  bool _contactsLoading = false;
+  bool _contactsPermissionDenied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadContacts();
+  }
+
+  Future<void> _loadContacts() async {
+    setState(() {
+      _contactsLoading = true;
+      _contactsPermissionDenied = false;
+    });
+
+    if (await FlutterContacts.requestPermission()) {
+      final list = await FlutterContacts.getContacts(withProperties: true);
+      setState(() {
+        _contacts = list;
+        _filteredContacts = list;
+        _contactsLoading = false;
+      });
+    } else {
+      setState(() {
+        _contactsPermissionDenied = true;
+        _contactsLoading = false;
+      });
+    }
+  }
+
+  void _filterContacts(String query) {
+    final q = query.toLowerCase();
+    setState(() {
+      _filteredContacts = _contacts.where((c) {
+        final nameMatch = c.displayName.toLowerCase().contains(q);
+        final phoneMatch = c.phones.any((p) => p.number.contains(q));
+        return nameMatch || phoneMatch;
+      }).toList();
+    });
+  }
+
   void _onNumberTap(String digit) {
     setState(() {
-      if (_phoneNumber.length < 15) {
-        _phoneNumber += digit;
-      }
+      if (_phoneNumber.length < 15) _phoneNumber += digit;
     });
   }
 
@@ -84,10 +147,37 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
     });
   }
 
-  Future<void> _makeDirectCall() async {
-    if (_phoneNumber.isNotEmpty) {
-      await FlutterPhoneDirectCaller.callNumber(_phoneNumber);
+  Future<void> _makeDirectCall([String? customNumber]) async {
+    final target = customNumber ?? _phoneNumber;
+    if (target.isNotEmpty) {
+      await FlutterPhoneDirectCaller.callNumber(target);
     }
+  }
+
+  void _openOrCreateChat(String name, String phone) {
+    int idx = _chats.indexWhere((c) => c.phone == phone);
+    if (idx == -1) {
+      setState(() {
+        _chats.insert(0, ChatThread(name: name, phone: phone, messages: []));
+      });
+      idx = 0;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HarleyChatDetailScreen(
+          contactName: _chats[idx].name,
+          phoneNumber: _chats[idx].phone,
+          initialMessages: _chats[idx].messages,
+          onMessagesUpdated: (updated) {
+            setState(() {
+              _chats[idx].messages = updated;
+            });
+          },
+        ),
+      ),
+    );
   }
 
   void _openStory(int index) {
@@ -96,11 +186,7 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
       MaterialPageRoute(
         builder: (_) => HarleyStoryViewerScreen(
           story: _stories[index],
-          onStoryUpdated: (updated) {
-            setState(() {
-              _stories[index] = updated;
-            });
-          },
+          onStoryUpdated: (updated) => setState(() => _stories[index] = updated),
         ),
       ),
     );
@@ -129,17 +215,14 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
           ),
           TextButton(
             onPressed: () {
-              final cap = captionCtrl.text.trim().isEmpty
-                  ? "New HARLEY story"
-                  : captionCtrl.text.trim();
+              final cap = captionCtrl.text.trim().isEmpty ? "New HARLEY story" : captionCtrl.text.trim();
               setState(() {
                 _stories.insert(
                   0,
                   HarleyStoryItem(
                     id: DateTime.now().millisecondsSinceEpoch.toString(),
                     username: "HARLEY_ME",
-                    imageUrl:
-                        "https://images.unsplash.com/photo-1510511459019-5dda7724fd87?w=900",
+                    imageUrl: "https://images.unsplash.com/photo-1510511459019-5dda7724fd87?w=900",
                     caption: cap,
                     timeAgo: "Just now",
                   ),
@@ -194,7 +277,7 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
             color: const Color(0xFF0A0D12),
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: SizedBox(
-              height: 86,
+              height: 84,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -212,24 +295,16 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(color: neonCyan, width: 2),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: neonCyan.withOpacity(0.35),
-                                    blurRadius: 10,
-                                  ),
-                                ],
+                                boxShadow: [BoxShadow(color: neonCyan.withOpacity(0.35), blurRadius: 10)],
                               ),
                               child: CircleAvatar(
-                                radius: 24,
+                                radius: 23,
                                 backgroundColor: const Color(0xFF141923),
                                 child: Icon(Icons.add, color: neonCyan),
                               ),
                             ),
                             const SizedBox(height: 5),
-                            Text(
-                              "MY_STORY",
-                              style: TextStyle(fontSize: 10, color: neonCyan),
-                            ),
+                            Text("MY_STORY", style: TextStyle(fontSize: 10, color: neonCyan)),
                           ],
                         ),
                       ),
@@ -249,24 +324,16 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(color: neonGreen, width: 2),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: neonGreen.withOpacity(0.4),
-                                  blurRadius: 10,
-                                ),
-                              ],
+                              boxShadow: [BoxShadow(color: neonGreen.withOpacity(0.4), blurRadius: 10)],
                             ),
                             child: CircleAvatar(
-                              radius: 24,
+                              radius: 23,
                               backgroundColor: const Color(0xFF141923),
                               child: Icon(Icons.person, color: neonGreen),
                             ),
                           ),
                           const SizedBox(height: 5),
-                          Text(
-                            story.username,
-                            style: const TextStyle(fontSize: 10, color: Colors.white70),
-                          ),
+                          Text(story.username, style: const TextStyle(fontSize: 10, color: Colors.white70)),
                         ],
                       ),
                     ),
@@ -277,13 +344,14 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
           ),
           Divider(height: 1, color: neonGreen.withOpacity(0.25)),
 
-          // محتوى التبويب الحالي (لوحة الاتصال أو الشات)
+          // التبويبات الثلاثة (لوحة الاتصال + الشات + جهات الاتصال)
           Expanded(
             child: IndexedStack(
               index: _currentIndex,
               children: [
                 _buildDialerTab(),
                 _buildChatsTab(),
+                _buildContactsTab(),
               ],
             ),
           ),
@@ -300,8 +368,9 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
           currentIndex: _currentIndex,
           onTap: (index) => setState(() => _currentIndex = index),
           items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.dialpad), label: "HARLEY DIAL [SIM]"),
-            BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_outline), label: "HARLEY CHAT"),
+            BottomNavigationBarItem(icon: Icon(Icons.dialpad), label: "DIAL [SIM]"),
+            BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_outline), label: "CHAT"),
+            BottomNavigationBarItem(icon: Icon(Icons.contacts_outlined), label: "CONTACTS"),
           ],
         ),
       ),
@@ -338,9 +407,7 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
                     fontSize: _phoneNumber.isEmpty ? 17 : 28,
                     color: _phoneNumber.isEmpty ? Colors.grey[700] : neonGreen,
                     letterSpacing: 2,
-                    shadows: _phoneNumber.isEmpty
-                        ? []
-                        : [Shadow(color: neonGreen, blurRadius: 8)],
+                    shadows: _phoneNumber.isEmpty ? [] : [Shadow(color: neonGreen, blurRadius: 8)],
                   ),
                 ),
               ),
@@ -363,7 +430,7 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
         ),
         const SizedBox(height: 10),
         GestureDetector(
-          onTap: _makeDirectCall,
+          onTap: () => _makeDirectCall(),
           child: Container(
             width: 68,
             height: 68,
@@ -417,22 +484,116 @@ class _HarleyHomeScreenState extends State<HarleyHomeScreen> {
         ),
         Expanded(
           child: ListView.builder(
-            itemCount: 4,
+            itemCount: _chats.length,
             itemBuilder: (context, index) {
+              final chat = _chats[index];
+              final lastMsg = chat.messages.isNotEmpty
+                  ? chat.messages.last.text
+                  : "Tap to start chat...";
+              final lastTime = chat.messages.isNotEmpty ? chat.messages.last.time : "";
+
               return ListTile(
+                onTap: () => _openOrCreateChat(chat.name, chat.phone),
                 leading: CircleAvatar(
-                  backgroundColor: neonGreen.withOpacity(0.1),
+                  backgroundColor: neonGreen.withOpacity(0.12),
                   child: Icon(Icons.security, color: neonGreen, size: 20),
                 ),
-                title: Text("HARLEY_NODE_${index + 1}", style: const TextStyle(color: Colors.white)),
-                subtitle: Text(
-                  "Status: Online // Tap to message...",
-                  style: TextStyle(color: Colors.grey[500], fontSize: 12),
-                ),
-                trailing: Text("02:3$index AM", style: TextStyle(color: neonCyan, fontSize: 11)),
+                title: Text(chat.name, style: const TextStyle(color: Colors.white)),
+                subtitle: Text(lastMsg, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.grey[400], fontSize: 12)),
+                trailing: Text(lastTime, style: TextStyle(color: neonCyan, fontSize: 11)),
               );
             },
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContactsTab() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: TextField(
+            onChanged: _filterContacts,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: "Search contacts...",
+              hintStyle: TextStyle(color: Colors.grey[500]),
+              prefixIcon: Icon(Icons.search, color: neonCyan),
+              filled: true,
+              fillColor: const Color(0xFF0D1117),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: neonCyan.withOpacity(0.4)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: neonGreen),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _contactsLoading
+              ? Center(child: CircularProgressIndicator(color: neonGreen))
+              : _contactsPermissionDenied
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text("Permission needed to show contacts", style: TextStyle(color: Colors.grey[400])),
+                          const SizedBox(height: 10),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: neonGreen, foregroundColor: Colors.black),
+                            onPressed: _loadContacts,
+                            child: const Text("ALLOW CONTACTS"),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _filteredContacts.isEmpty
+                      ? Center(child: Text("No contacts found", style: TextStyle(color: Colors.grey[500])))
+                      : ListView.builder(
+                          itemCount: _filteredContacts.length,
+                          itemBuilder: (context, index) {
+                            final contact = _filteredContacts[index];
+                            final phone = contact.phones.isNotEmpty ? contact.phones.first.number : "No Number";
+
+                            return ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: neonCyan.withOpacity(0.15),
+                                child: Text(
+                                  contact.displayName.isNotEmpty ? contact.displayName[0].toUpperCase() : "#",
+                                  style: TextStyle(color: neonCyan, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              title: Text(contact.displayName, style: const TextStyle(color: Colors.white)),
+                              subtitle: Text(phone, style: TextStyle(color: Colors.grey[400], fontSize: 12)),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: Icon(Icons.chat_bubble_outline, color: neonCyan, size: 20),
+                                    onPressed: () {
+                                      if (contact.phones.isNotEmpty) {
+                                        _openOrCreateChat(contact.displayName, phone);
+                                      }
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: Icon(Icons.call, color: neonGreen, size: 22),
+                                    onPressed: () {
+                                      if (contact.phones.isNotEmpty) {
+                                        _makeDirectCall(phone);
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
         ),
       ],
     );
