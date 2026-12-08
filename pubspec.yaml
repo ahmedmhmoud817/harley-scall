@@ -1,5 +1,5 @@
 name: harley_scall
-description: HARLEY CALL - Neon hacker dialer, net chat, and stories app.
+description: HARLEY CALL - Neon hacker dialer, contacts, chat, and stories app.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -10,11 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_phone_direct_caller: ^2.1.1
+  flutter_contacts: ^1.1.9+2
   google_fonts: ^6.1.0
-  firebase_core: ^3.6.0
-  cloud_firestore: ^5.4.4
-  firebase_storage: ^12.3.4
-  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:
