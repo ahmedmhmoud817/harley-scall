@@ -55,7 +55,7 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
 
   void _startStoryTimer() {
     _timer?.cancel();
-    const totalDurationMs = 7000; // 7 ثواني لكل استوري
+    const totalDurationMs = 7000;
     const tickMs = 50;
     final step = tickMs / totalDurationMs;
 
@@ -90,17 +90,6 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
       _commentController.clear();
     });
     widget.onStoryUpdated(_currentStory);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xFF0D1117),
-        content: Text(
-          "COMMENT_SENT >> $text",
-          style: TextStyle(color: neonGreen),
-        ),
-        duration: const Duration(seconds: 1),
-      ),
-    );
   }
 
   void _openCommentsSheet() {
@@ -112,45 +101,33 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         side: BorderSide(color: neonCyan.withOpacity(0.5)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "// COMMENTS (${_currentStory.comments.length})",
-                    style: TextStyle(color: neonCyan, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  Flexible(
-                    child: _currentStory.comments.isEmpty
-                        ? Text(
-                            "No comments yet. Be first...",
-                            style: TextStyle(color: Colors.grey[500]),
-                          )
-                        : ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: _currentStory.comments.length,
-                            itemBuilder: (_, i) => ListTile(
-                              dense: true,
-                              leading: Icon(Icons.terminal, color: neonGreen, size: 18),
-                              title: Text(
-                                _currentStory.comments[i],
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "// COMMENTS (${_currentStory.comments.length})",
+              style: TextStyle(color: neonCyan, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: _currentStory.comments.isEmpty
+                  ? Text("No comments yet...", style: TextStyle(color: Colors.grey[500]))
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _currentStory.comments.length,
+                      itemBuilder: (_, i) => ListTile(
+                        dense: true,
+                        leading: Icon(Icons.terminal, color: neonGreen, size: 18),
+                        title: Text(_currentStory.comments[i], style: const TextStyle(color: Colors.white)),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
     ).whenComplete(() {
       if (mounted) _startStoryTimer();
     });
@@ -173,19 +150,14 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // صورة الاستوري
             Image.network(
               _currentStory.imageUrl,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => Container(
                 color: const Color(0xFF0A0D12),
-                child: Center(
-                  child: Icon(Icons.broken_image, color: neonCyan, size: 60),
-                ),
+                child: Center(child: Icon(Icons.broken_image, color: neonCyan, size: 60)),
               ),
             ),
-
-            // تدرج داكن علوي وسفلي لوضوح النصوص والأزرار
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -200,8 +172,6 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
                 ),
               ),
             ),
-
-            // الشريط العلوي (مؤشر الوقت + اسم صاحب الاستوري)
             SafeArea(
               child: Column(
                 children: [
@@ -231,17 +201,8 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                _currentStory.username,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                _currentStory.timeAgo,
-                                style: TextStyle(color: neonCyan, fontSize: 11),
-                              ),
+                              Text(_currentStory.username, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                              Text(_currentStory.timeAgo, style: TextStyle(color: neonCyan, fontSize: 11)),
                             ],
                           ),
                         ),
@@ -258,8 +219,6 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
                 ],
               ),
             ),
-
-            // الكابشن + خانة الكومنت + زرار اللايك في الأسفل
             Positioned(
               left: 12,
               right: 12,
@@ -272,17 +231,10 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
                     if (_currentStory.caption.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _currentStory.caption,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                          ),
-                        ),
+                        child: Text(_currentStory.caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
                       ),
                     Row(
                       children: [
-                        // حقل كتابة كومنت / رد على الاستوري
                         Expanded(
                           child: TextField(
                             controller: _commentController,
@@ -297,10 +249,7 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
                               hintStyle: const TextStyle(color: Colors.white54, fontSize: 13),
                               filled: true,
                               fillColor: const Color(0xFF0D1117).withOpacity(0.9),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
                                 borderSide: BorderSide(color: neonCyan.withOpacity(0.5)),
@@ -320,8 +269,6 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-
-                        // زر عرض الكومنتات
                         GestureDetector(
                           onTap: _openCommentsSheet,
                           child: Container(
@@ -336,40 +283,27 @@ class _HarleyStoryViewerScreenState extends State<HarleyStoryViewerScreen> {
                               children: [
                                 Icon(Icons.chat_bubble_outline, color: neonCyan, size: 18),
                                 const SizedBox(width: 3),
-                                Text(
-                                  "${_currentStory.comments.length}",
-                                  style: TextStyle(color: neonCyan, fontSize: 12),
-                                ),
+                                Text("${_currentStory.comments.length}", style: TextStyle(color: neonCyan, fontSize: 12)),
                               ],
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-
-                        // زر اللايك النيون
                         GestureDetector(
                           onTap: _toggleLike,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(24),
-                              color: _currentStory.isLiked
-                                  ? neonGreen.withOpacity(0.22)
-                                  : const Color(0xFF0D1117),
-                              border: Border.all(
-                                color: _currentStory.isLiked ? neonGreen : Colors.white38,
-                              ),
-                              boxShadow: _currentStory.isLiked
-                                  ? [BoxShadow(color: neonGreen.withOpacity(0.5), blurRadius: 12)]
-                                  : [],
+                              color: _currentStory.isLiked ? neonGreen.withOpacity(0.22) : const Color(0xFF0D1117),
+                              border: Border.all(color: _currentStory.isLiked ? neonGreen : Colors.white38),
+                              boxShadow: _currentStory.isLiked ? [BoxShadow(color: neonGreen.withOpacity(0.5), blurRadius: 12)] : [],
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  _currentStory.isLiked
-                                      ? Icons.favorite
-                                      : Icons.favorite_border,
+                                  _currentStory.isLiked ? Icons.favorite : Icons.favorite_border,
                                   color: _currentStory.isLiked ? neonGreen : Colors.white,
                                   size: 20,
                                 ),
