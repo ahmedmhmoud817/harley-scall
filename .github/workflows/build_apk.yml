@@ -9,41 +9,52 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.0'
           channel: 'stable'
-      - run: flutter create . --project-name harley_scall
-      - name: Configure AndroidManifest
+
+      - name: Create Android scaffolding if missing
         run: |
-          python3 - << 'EOF'
+          if [ ! -d "android" ]; then
+            flutter create . --project-name harley_scall
+          fi
+
+      - name: Add permissions to AndroidManifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
-          s = open(p, encoding="utf-8").read()
-          perms = (
-              '    <uses-permission android:name="android.permission.CALL_PHONE"/>\n'
-              '    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>\n'
-              '    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS"/>\n'
-              '    <uses-permission android:name="android.permission.READ_CONTACTS"/>\n'
-              '    <uses-permission android:name="android.permission.INTERNET"/>\n'
-          )
-          if "CALL_PHONE" not in s:
-              s = s.replace("<application", perms + "<application", 1)
-          intent = (
-              '            <intent-filter>\n'
-              '                <action android:name="android.intent.action.DIAL"/>\n'
-              '                <category android:name="android.intent.category.DEFAULT"/>\n'
-              '                <data android:scheme="tel"/>\n'
-              '            </intent-filter>\n'
-          )
-          if "android.intent.action.DIAL" not in s:
-              s = s.replace("</activity>", intent + "        </activity>", 1)
-          s = s.replace('android:label="harley_scall"', 'android:label="HARLEY CALL"')
-          open(p, "w", encoding="utf-8").write(s)
-          EOF
-      - run: flutter pub get
-      - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
+          with open(p, "r", encoding="utf-8") as f:
+              content = f.read()
+          perms = [
+              "<uses-permission android:name=\"android.permission.CALL_PHONE\"/>",
+              "<uses-permission android:name=\"android.permission.READ_PHONE_STATE\"/>",
+              "<uses-permission android:name=\"android.permission.ANSWER_PHONE_CALLS\"/>",
+              "<uses-permission android:name=\"android.permission.READ_CONTACTS\"/>",
+              "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+          ]
+          for item in perms:
+              if item not in content:
+                  content = content.replace("<application", "    " + item + "\n<application", 1)
+          content = content.replace("android:label=\"harley_scall\"", "android:label=\"HARLEY CALL\"")
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(content)
+          print("Manifest updated successfully")
+          '
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
           name: harley-scall-apk
           path: build/app/outputs/flutter-apk/app-release.apk
